@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; connect-src https://babvqqcnozckujvsstvt.supabase.co; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; connect-src https://babvqqcnozckujvsstvt.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Portão · Administração</title>
 <link rel="apple-touch-icon" sizes="180x180" href="icone-portao.png">
 <link rel="icon" type="image/png" href="icone-portao.png">
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="Portão">
 <style>
   :root { color-scheme: light dark; --fundo:#f3f5f0; --caixa:#fff; --linha:#d5dbd1; --texto:#1d2a20; --suave:#59665c; --verde:#2f6b3f; --sobre:#fff; --erro:#a32a1f; }
@@ -47,6 +48,22 @@
   details { margin-top:16px; }
   summary { cursor:pointer; color:var(--suave); min-height:44px; display:flex; align-items:center; }
   #mais { margin-top:14px; width:100%; }
+  #abrir { min-height:76px; font-size:22px; border-radius:16px; }
+  #entrarChave { width:100%; min-height:52px; margin-top:10px; }
+  #msgAbrir { text-align:center; margin-bottom:20px; }
+  .dias { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; border:0; padding:0; margin:0 0 14px; }
+  .dias legend { font-weight:600; padding:0; margin-bottom:6px; }
+  .dias label { position:relative; margin:0; font-weight:600; font-size:15px; }
+  .dias input { position:absolute; inset:0; opacity:0; min-height:0; margin:0; cursor:pointer; }
+  .dias span { display:grid; place-items:center; min-height:44px; border:1px solid var(--linha); border-radius:10px; }
+  .dias input:checked + span { background:var(--verde); border-color:var(--verde); color:var(--sobre); }
+  .dias input:focus-visible + span { outline:3px solid var(--verde); outline-offset:2px; }
+  .horas { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .botoes { display:flex; flex-direction:column; gap:8px; flex:none; }
+  dialog { width:min(520px, calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:auto; padding:0; border:0; border-radius:16px; background:var(--caixa); color:var(--texto); }
+  dialog::backdrop { background:rgb(0 0 0 / .55); }
+  dialog form { border:0; }
+  dialog h2 { margin:0 0 16px; overflow-wrap:anywhere; }
 </style>
 </head>
 <body>
@@ -60,15 +77,19 @@
     <div class="campo"><label for="email">Email</label><input id="email" type="email" autocomplete="username" required></div>
     <div class="campo"><label for="pass">Palavra-passe</label><input id="pass" type="password" autocomplete="current-password" required></div>
     <button class="principal">Entrar</button>
+    <button id="entrarChave" type="button" hidden>Entrar com Face ID</button>
     <p class="msg" id="msgEntrar" role="status"></p>
   </form>
 
   <div id="painel" hidden>
+    <button class="principal" id="abrir" type="button">Abrir portão</button>
+    <p class="msg" id="msgAbrir" role="status"></p>
+
     <form id="criar">
       <div class="campo"><label for="nome">Nome</label><input id="nome" maxlength="60" autocomplete="off" placeholder="Para quem é o link" required></div>
       <div class="campo"><label for="uso">Utilização</label>
         <select id="uso">
-          <option value="varias" selected>Várias vezes, até terminar a validade</option>
+          <option value="varias" selected>Várias vezes</option>
           <option value="unica">Uma única vez</option>
         </select>
       </div>
@@ -84,6 +105,7 @@
         </select>
       </div>
       <div class="campo" id="campoData" hidden><label for="data">Válido até</label><input id="data" type="datetime-local"></div>
+      <div class="horario"></div>
       <button class="principal">Criar link</button>
       <p class="msg" id="msgCriar" role="status"></p>
     </form>
@@ -99,12 +121,33 @@
     <ul id="ativos"></ul>
     <details id="blocoTerminados"><summary id="sumTerminados"></summary><ul id="terminados"></ul></details>
 
+    <h2>Avisos no telemóvel</h2>
+    <p class="det" id="txtAvisos" style="margin:0 0 12px"></p>
+    <button id="avisos" type="button" hidden></button>
+    <p class="msg" id="msgAvisos" role="status"></p>
+
+    <div id="blocoChave" hidden>
+      <h2>Entrar com Face ID</h2>
+      <p class="det" id="txtChave" style="margin:0 0 12px"></p>
+      <button id="criarChave" type="button">Ativar Face ID</button>
+      <p class="msg" id="msgChave" role="status"></p>
+    </div>
+
     <h2>Histórico de aberturas</h2>
     <ul id="historico"></ul>
     <button id="mais" type="button" hidden>Mostrar mais antigas</button>
     <p class="msg erro" id="msgPainel" role="status"></p>
   </div>
 </main>
+<dialog id="editar" aria-labelledby="edTitulo">
+  <form id="formEditar">
+    <h2 id="edTitulo"></h2>
+    <div class="campo"><label for="edData">Válido até</label><input id="edData" type="datetime-local" required></div>
+    <div class="horario"></div>
+    <div class="acoes"><button type="button" id="edCancelar">Cancelar</button><button class="principal" style="min-height:44px">Guardar</button></div>
+    <p class="msg" id="msgEditar" role="status"></p>
+  </form>
+</dialog>
 <script>
 const BASE = "https://babvqqcnozckujvsstvt.supabase.co";
 const CHAVE = "sb_publishable_JhD7h3wBliQ6an-69C1K1Q_6Ho2uZ9m"; // chave pública, feita para estar no browser
@@ -121,7 +164,9 @@ function guardar(s) {
 async function auth(tipo, corpo) {
   const r = await fetch(BASE + "/auth/v1/token?grant_type=" + tipo, { method: "POST", headers: { apikey: CHAVE, "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
   if (!r.ok) throw { estado: r.status };
-  const d = await r.json();
+  iniciar(await r.json());
+}
+function iniciar(d) {
   guardar({ acesso: d.access_token, renovar: d.refresh_token, fim: Date.now() + d.expires_in * 1000 });
 }
 async function garantirSessao() {
@@ -150,12 +195,88 @@ function tratar(e, onde) {
   onde.className = "msg erro";
   onde.textContent = "Não foi possível concluir. Verifica a ligação e tenta de novo.";
 }
+const DIAS = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"];
+const textoHorario = l => !l.dias && !l.hora_inicio ? "" : [
+  l.dias ? (l.dias.length === 5 && !l.dias.includes(6) && !l.dias.includes(7) ? "dias úteis" : l.dias.map(d => DIAS[d - 1]).join(", ")) : "todos os dias",
+  l.hora_inicio ? "das " + l.hora_inicio + " às " + l.hora_fim : ""].filter(Boolean).join(", ");
+// Campos de dias e horas, usados ao criar e ao alterar um link
+function campoHorario(caixa, id) {
+  const c = el("div", "campo"), rot = el("label", null, "Dias e horas"), sel = el("select"), mais = el("div");
+  rot.htmlFor = sel.id = id + "Quando";
+  sel.append(new Option("A qualquer hora", "livre"), new Option("Só em certos dias e horas", "limitado"));
+  c.append(rot, sel);
+  const f = el("fieldset", "dias"); f.append(el("legend", null, "Dias"));
+  const cx = DIAS.map((d, i) => { const l = el("label"), x = el("input"); x.type = "checkbox"; x.value = i + 1; x.setAttribute("aria-label", d); l.append(x, el("span", null, "STQQSSD"[i])); f.append(l); return x; });
+  const hs = el("div", "horas campo");
+  const [de, ate] = [["Das", "De"], ["Às", "Ate"]].map(([t, k]) => { const d = el("div"), l = el("label", null, t), x = el("input"); x.type = "time"; l.htmlFor = x.id = id + k; d.append(l, x); hs.append(d); return x; });
+  mais.append(f, hs); caixa.append(c, mais);
+  const ver = () => { mais.hidden = sel.value === "livre"; };
+  sel.onchange = ver;
+  const por = l => {
+    const lim = !!(l && (l.dias || l.hora_inicio));
+    sel.value = lim ? "limitado" : "livre";
+    cx.forEach(x => { x.checked = lim ? !l.dias || l.dias.includes(+x.value) : true; });
+    de.value = lim ? l.hora_inicio || "" : "09:00"; ate.value = lim ? l.hora_fim || "" : "18:00";
+    ver();
+  };
+  por(null);
+  return { por, ler() {
+    if (sel.value === "livre") return { p_dias: null, p_ini: null, p_fim: null };
+    const d = cx.filter(x => x.checked).map(x => +x.value);
+    if (!d.length) throw "Escolhe pelo menos um dia.";
+    if (!de.value !== !ate.value) throw "Preenche as duas horas ou deixa as duas vazias.";
+    if (de.value && ate.value <= de.value) throw "A hora final tem de ser depois da inicial.";
+    return { p_dias: d.length === 7 ? null : d, p_ini: de.value || null, p_fim: ate.value || null };
+  } };
+}
+const horarioNovo = campoHorario($("criar").querySelector(".horario"), "novo");
+const horarioEd = campoHorario($("formEditar").querySelector(".horario"), "ed");
+function lerFim(valor, original) {
+  const f = original && valor === original.texto ? new Date(original.iso) : new Date(valor);
+  if (!(f > new Date())) throw "Escolhe uma data no futuro.";
+  if (f > Date.now() + 3650 * 86400000) throw "A validade máxima é de 10 anos.";
+  return f;
+}
+const paraCampo = d => { const x = new Date(d); return new Date(x - x.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+let emEdicao = null;
+function editar(l) {
+  emEdicao = { id: l.id, texto: paraCampo(l.expira_em), iso: l.expira_em };
+  $("edTitulo").textContent = "Link de " + l.nome;
+  $("edData").value = emEdicao.texto;
+  horarioEd.por(l);
+  $("msgEditar").textContent = "";
+  $("editar").showModal();
+}
+$("edCancelar").onclick = () => $("editar").close();
+$("formEditar").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const m = $("msgEditar"), b = $("formEditar").querySelector(".principal");
+  let corpo;
+  try { corpo = { p_id: emEdicao.id, p_expira: lerFim($("edData").value, emEdicao).toISOString(), ...horarioEd.ler() }; }
+  catch (e) { m.className = "msg erro"; m.textContent = e; return; }
+  b.disabled = true; m.className = "msg"; m.textContent = "A guardar…";
+  try {
+    const ok = await rpc("portao_admin_alterar", corpo);
+    await carregarLinks();
+    if (ok) $("editar").close(); else { m.className = "msg erro"; m.textContent = "Este link já foi usado ou anulado."; }
+  } catch (e) { if (e && (e.estado === 401 || e.estado === 403)) $("editar").close(); tratar(e, m); }
+  b.disabled = false;
+});
 function linhaLink(l, ativo) {
   const li = el("li"), d = el("div"), usado = l.uso_unico && l.usado;
   d.append(el("div", "nome", l.nome));
   d.append(el("div", "det", ativo ? (l.uso_unico ? "Uma única vez, até " : "Válido até ") + data(l.expira_em) : l.revogado ? "Anulado" : usado ? "Uma única vez, já usado" : "Terminou a " + data(l.expira_em)));
   d.append(el("div", "det", l.aberturas ? l.aberturas + (l.aberturas === 1 ? " pedido" : " pedidos") + ", último a " + data(l.ultima_abertura) : "Ainda não foi usado"));
+  const h = textoHorario(l);
+  if (ativo && h) d.insertBefore(el("div", "det", h[0].toUpperCase() + h.slice(1)), d.lastChild);
+  const expirou = !ativo && !l.revogado && !usado;
   li.append(d);
+  const bs = el("div", "botoes");
+  if (ativo || expirou) {
+    const a = el("button", null, expirou ? "Renovar" : "Alterar");
+    a.type = "button"; a.setAttribute("aria-label", a.textContent + " o link de " + l.nome); a.onclick = () => editar(l);
+    bs.append(a); li.append(bs);
+  }
   if (ativo) {
     const b = el("button", "perigo", "Anular");
     b.type = "button";
@@ -165,12 +286,12 @@ function linhaLink(l, ativo) {
       b.disabled = true;
       try { await rpc("portao_admin_revogar", { p_id: l.id }); await carregarLinks(); } catch (e) { b.disabled = false; tratar(e, $("msgPainel")); }
     };
-    li.append(b);
+    bs.append(b);
   }
   return li;
 }
 async function carregarLinks() {
-  const ls = await rpc("portao_admin_links"), agora = Date.now();
+  const ls = await rpc("portao_admin_lista"), agora = Date.now();
   const at = ls.filter(l => !l.revogado && !(l.uso_unico && l.usado) && new Date(l.expira_em) > agora), te = ls.filter(l => !at.includes(l));
   $("ativos").replaceChildren(...(at.length ? at.map(l => linhaLink(l, true)) : [el("li", "vazio", "Não há links ativos.")]));
   $("terminados").replaceChildren(...te.map(l => linhaLink(l, false)));
@@ -192,10 +313,144 @@ async function carregarHistorico(mais) {
   if (hs.length) ultimoId = hs[hs.length - 1].id;
   $("mais").hidden = hs.length < 50;
 }
+// Abrir e avisos passam pela função do Supabase, com a sessão do administrador
+async function funcao(acao) {
+  await garantirSessao();
+  const r = await fetch(BASE + "/functions/v1/portao", { method: "POST", headers: { Authorization: "Bearer " + sessao.acesso, "Content-Type": "application/json" }, body: JSON.stringify({ acao }) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw { estado: r.status, erro: d.erro };
+  return d;
+}
+$("abrir").addEventListener("click", async () => {
+  const b = $("abrir"), m = $("msgAbrir");
+  b.disabled = true; m.className = "msg"; m.textContent = "A abrir…";
+  try { await funcao("admin_abrir"); m.textContent = "Pedido enviado. O portão deve estar a abrir."; }
+  catch (e) {
+    if (e && e.erro === "espera") m.textContent = "O portão acabou de ser acionado. Espera uns segundos.";
+    else if (e && (e.estado === 401 || e.estado === 403)) tratar(e, m);
+    else { m.className = "msg erro"; m.textContent = "Não consegui confirmar se o portão abriu. Verifica antes de tentar de novo."; }
+  }
+  if (sessao) carregarHistorico(false).catch(() => {});
+  setTimeout(() => { b.disabled = false; m.textContent = ""; }, 10000);
+});
+
+// Chaves de acesso (Face ID, Touch ID ou código do aparelho), guardadas pelo Supabase Auth
+const temChaves = "PublicKeyCredential" in window && !!navigator.credentials;
+const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+async function pedirChave(caminho, corpo, comSessao) {
+  const r = await fetch(BASE + "/auth/v1/passkeys" + caminho, { method: corpo ? "POST" : "GET", headers: { apikey: CHAVE, "Content-Type": "application/json", ...(comSessao ? { Authorization: "Bearer " + sessao.acesso } : {}) }, body: corpo ? JSON.stringify(corpo) : undefined });
+  if (!r.ok) throw { estado: r.status, chave: true };
+  return r.json();
+}
+const comBytes = l => (l || []).map(c => ({ ...c, id: chaveBytes(c.id) }));
+function credencialJSON(c) {
+  const x = c.response, r = { clientDataJSON: b64u(x.clientDataJSON) };
+  if (x.attestationObject) { r.attestationObject = b64u(x.attestationObject); if (x.getTransports) r.transports = x.getTransports(); }
+  else { r.authenticatorData = b64u(x.authenticatorData); r.signature = b64u(x.signature); if (x.userHandle) r.userHandle = b64u(x.userHandle); }
+  return { id: c.id, rawId: c.id, type: "public-key", response: r, clientExtensionResults: c.getClientExtensionResults(), authenticatorAttachment: c.authenticatorAttachment || undefined };
+}
+const cancelou = e => e && (e.name === "NotAllowedError" || e.name === "AbortError");
+$("entrarChave").hidden = !temChaves;
+$("entrarChave").addEventListener("click", async () => {
+  const b = $("entrarChave"), m = $("msgEntrar");
+  b.disabled = true; m.className = "msg"; m.textContent = "";
+  try {
+    const { challenge_id, options: o } = await pedirChave("/authentication/options", {});
+    const c = await navigator.credentials.get({ publicKey: { ...o, challenge: chaveBytes(o.challenge), allowCredentials: comBytes(o.allowCredentials) } });
+    m.textContent = "A entrar…";
+    iniciar(await pedirChave("/authentication/verify", { challenge_id, credential: credencialJSON(c) }));
+    await abrirPainel();
+    m.textContent = "";
+  } catch (e) {
+    if (cancelou(e)) m.textContent = "Não foi usado o Face ID. Podes tentar de novo ou entrar com a palavra-passe.";
+    else if (e && e.chave) { m.className = "msg erro"; m.textContent = "Não foi possível entrar com o Face ID. Usa a palavra-passe."; }
+    else tratar(e, m);
+  }
+  b.disabled = false;
+});
+$("criarChave").addEventListener("click", async () => {
+  const b = $("criarChave"), m = $("msgChave");
+  b.disabled = true; m.className = "msg"; m.textContent = "";
+  try {
+    await garantirSessao();
+    const { challenge_id, options: o } = await pedirChave("/registration/options", {}, true);
+    const c = await navigator.credentials.create({ publicKey: { ...o, challenge: chaveBytes(o.challenge), user: { ...o.user, id: chaveBytes(o.user.id) }, excludeCredentials: comBytes(o.excludeCredentials) } });
+    await pedirChave("/registration/verify", { challenge_id, credential: credencialJSON(c) }, true);
+    m.textContent = "Pronto. Da próxima vez podes entrar com o Face ID.";
+    await verChaves();
+  } catch (e) {
+    if (cancelou(e)) m.textContent = "A ativação foi cancelada.";
+    else if (e && e.name === "InvalidStateError") m.textContent = "O Face ID já está ativo neste aparelho.";
+    else if (e && e.chave && e.estado !== 401) { m.className = "msg erro"; m.textContent = "Não foi possível ativar o Face ID. Tenta mais tarde."; }
+    else tratar(e, m);
+  }
+  b.disabled = false;
+});
+async function verChaves() {
+  $("blocoChave").hidden = !temChaves;
+  if (!temChaves) return;
+  let n = 0;
+  try { n = (await pedirChave("", null, true)).length; } catch {}
+  $("txtChave").textContent = n ? "Já tens uma chave de acesso. Podes ativar outra noutro aparelho." : "Entra com o rosto ou a impressão digital, sem escreveres a palavra-passe.";
+  $("criarChave").textContent = n ? "Ativar neste aparelho" : "Ativar Face ID";
+}
+
+const temAvisos = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+let subscricao = null;
+const chaveBytes = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+async function guardarSub() {
+  const j = subscricao.toJSON();
+  await rpc("portao_admin_push_guardar", { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh.replace(/=+$/, ""), p_auth: j.keys.auth.replace(/=+$/, "") });
+}
+function verAvisos() {
+  const b = $("avisos"), t = $("txtAvisos");
+  if (!temAvisos) { b.hidden = true; t.textContent = "Para receberes avisos no iPhone, adiciona esta página ao ecrã principal e abre-a a partir do ícone."; return; }
+  if (Notification.permission === "denied") { b.hidden = true; t.textContent = "Os avisos estão bloqueados neste aparelho. Ativa-os nas definições de notificações."; return; }
+  b.hidden = false;
+  t.textContent = subscricao ? "Este aparelho recebe um aviso quando alguém abre o portão com um link." : "Recebe um aviso neste aparelho quando alguém abre o portão com um link.";
+  b.textContent = subscricao ? "Desativar avisos" : "Ativar avisos";
+}
+async function prepararAvisos() {
+  if (temAvisos) {
+    try {
+      const reg = await navigator.serviceWorker.register("sw.js");
+      subscricao = await reg.pushManager.getSubscription();
+      if (subscricao) await guardarSub();
+    } catch {}
+  }
+  verAvisos();
+}
+async function desligarAvisos() {
+  if (!subscricao) return;
+  const e = subscricao.endpoint;
+  await rpc("portao_admin_push_remover", { p_endpoint: e });
+  await subscricao.unsubscribe();
+  subscricao = null;
+}
+$("avisos").addEventListener("click", async () => {
+  const b = $("avisos"), m = $("msgAvisos");
+  b.disabled = true; m.className = "msg"; m.textContent = "";
+  try {
+    if (subscricao) { await desligarAvisos(); m.textContent = "Avisos desativados neste aparelho."; }
+    else if (await Notification.requestPermission() === "granted") {
+      m.textContent = "A ativar…";
+      const { chave } = await funcao("admin_push_chave");
+      const reg = await navigator.serviceWorker.ready;
+      subscricao = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chaveBytes(chave) });
+      await guardarSub();
+      const { enviados } = await funcao("admin_push_teste");
+      m.className = enviados ? "msg" : "msg erro";
+      m.textContent = enviados ? "Avisos ativos. Enviei-te um de teste." : "Os avisos ficaram ativos, mas o de teste não foi enviado.";
+    }
+  } catch (e) { tratar(e, m); }
+  b.disabled = false; verAvisos();
+});
 async function abrirPainel() {
   await Promise.all([carregarLinks(), carregarHistorico(false)]);
   $("msgPainel").textContent = "";
   mostrar(true);
+  prepararAvisos();
+  verChaves();
 }
 $("entrar").addEventListener("submit", async ev => {
   ev.preventDefault();
@@ -211,7 +466,8 @@ $("entrar").addEventListener("submit", async ev => {
   }
   b.disabled = false;
 });
-$("sair").addEventListener("click", () => {
+$("sair").addEventListener("click", async () => {
+  try { await desligarAvisos(); } catch {}
   const s = sessao;
   guardar(null); mostrar(false); $("novo").hidden = true; $("novoLink").value = ""; $("msgEntrar").textContent = "";
   if (s) fetch(BASE + "/auth/v1/logout?scope=local", { method: "POST", headers: { apikey: CHAVE, Authorization: "Bearer " + s.acesso } }).catch(() => {});
@@ -223,19 +479,20 @@ $("validade").addEventListener("change", () => {
 $("criar").addEventListener("submit", async ev => {
   ev.preventDefault();
   const m = $("msgCriar"), v = $("validade").value, nome = $("nome").value.trim(), unica = $("uso").value === "unica";
-  const fim = v === "data" ? new Date($("data").value) : new Date(Date.now() + v * 3600000);
-  m.className = "msg erro";
-  if (!nome) { m.textContent = "Escreve um nome."; return; }
-  if (!(fim > new Date())) { m.textContent = "Escolhe uma data no futuro."; return; }
-  if (fim > Date.now() + 3650 * 86400000) { m.textContent = "A validade máxima é de 10 anos."; return; }
+  let fim, horario;
+  try {
+    if (!nome) throw "Escreve um nome.";
+    fim = v === "data" ? lerFim($("data").value) : new Date(Date.now() + v * 3600000);
+    horario = horarioNovo.ler();
+  } catch (e) { m.className = "msg erro"; m.textContent = e; return; }
   const b = $("criar").querySelector("button"); b.disabled = true; m.className = "msg"; m.textContent = "A criar…";
   try {
-    const t = await rpc("portao_admin_criar", { p_nome: nome, p_expira: fim.toISOString(), p_uso_unico: unica });
-    $("novoTexto").textContent = "Link de " + nome + (unica ? ", para uma única utilização até " : ", válido até ") + data(fim);
+    const t = await rpc("portao_admin_criar", { p_nome: nome, p_expira: fim.toISOString(), p_uso_unico: unica, ...horario });
+    $("novoTexto").textContent = "Link de " + nome + (unica ? ", para uma única utilização até " : ", válido até ") + data(fim) + (textoHorario({ dias: horario.p_dias, hora_inicio: horario.p_ini, hora_fim: horario.p_fim }) ? "; " + textoHorario({ dias: horario.p_dias, hora_inicio: horario.p_ini, hora_fim: horario.p_fim }) : "");
     $("novoLink").value = PAGINA + t;
     $("copiar").textContent = "Copiar";
     $("novo").hidden = false;
-    $("nome").value = ""; m.textContent = "";
+    $("nome").value = ""; m.textContent = ""; horarioNovo.por(null);
     $("novo").scrollIntoView({ block: "nearest" });
     carregarLinks().catch(e => tratar(e, $("msgPainel")));
   } catch (e) { tratar(e, m); }

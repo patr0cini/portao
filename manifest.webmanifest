@@ -1,0 +1,15 @@
+{
+  "id": "/portao/admin.html",
+  "name": "Portão",
+  "short_name": "Portão",
+  "lang": "pt-PT",
+  "start_url": "/portao/admin.html",
+  "scope": "/portao/",
+  "display": "standalone",
+  "background_color": "#141a16",
+  "theme_color": "#2f6b3f",
+  "icons": [
+    { "src": "icone-portao.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icone-portao-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
