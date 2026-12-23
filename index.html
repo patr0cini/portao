@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Portão</title>
+<style>
+  :root { color-scheme: light dark; --fundo:#f3f5f0; --texto:#1d2a20; --suave:#59665c; --verde:#2f6b3f; --sobre:#fff; }
+  @media (prefers-color-scheme: dark) { :root { --fundo:#141a16; --texto:#edf2ec; --suave:#a5b2a7; --verde:#7cc48d; --sobre:#10170f; } }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; min-height:100dvh; display:grid; place-items:center; padding:24px; background:var(--fundo); color:var(--texto); font:18px/1.5 system-ui, sans-serif; text-align:center; }
+  main { width:100%; max-width:360px; }
+  h1 { font-size:28px; margin:0 0 8px; overflow-wrap:anywhere; }
+  p { margin:0; color:var(--suave); }
+  button { width:100%; min-height:88px; margin:32px 0 20px; border:0; border-radius:18px; background:var(--verde); color:var(--sobre); font:600 24px system-ui, sans-serif; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:default; }
+  button:focus-visible { outline:3px solid var(--texto); outline-offset:4px; }
+  #msg { min-height:3em; color:var(--texto); }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="titulo">Portão</h1>
+  <p id="validade">A verificar o link…</p>
+  <button id="abrir" type="button" hidden>Abrir portão</button>
+  <p id="msg" role="status"></p>
+</main>
+<script>
+const API = "https://babvqqcnozckujvsstvt.supabase.co/functions/v1/portao";
+const token = location.hash.slice(1);
+const $ = id => document.getElementById(id);
+const erros = {
+  invalido: "Este link já não é válido. Pede um novo.",
+  espera: "O portão acabou de ser acionado. Espera uns segundos.",
+  shelly: "Não consegui confirmar se o portão abriu. Verifica antes de tentar de novo.",
+  configuracao: "O portão ainda não está configurado."
+};
+async function pedir(acao) {
+  const r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, acao }) });
+  const d = await r.json();
+  if (!r.ok) throw d.erro;
+  return d;
+}
+async function iniciar() {
+  try {
+    const d = await pedir("estado");
+    $("titulo").textContent = "Olá, " + d.nome;
+    $("validade").textContent = "Link válido até " + new Date(d.expira_em).toLocaleString("pt-PT", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+    $("abrir").hidden = false;
+  } catch (e) {
+    $("validade").textContent = erros[e] || "Sem ligação. Atualiza a página para tentar de novo.";
+  }
+}
+$("abrir").addEventListener("click", async () => {
+  const b = $("abrir");
+  b.disabled = true;
+  $("msg").textContent = "A abrir…";
+  try {
+    await pedir("abrir");
+    $("msg").textContent = "Pedido enviado. O portão deve estar a abrir.";
+  } catch (e) {
+    $("msg").textContent = erros[e] || "Não consegui confirmar se o portão abriu. Verifica antes de tentar de novo.";
+    if (e === "invalido") { b.hidden = true; return; }
+  }
+  setTimeout(() => { b.disabled = false; }, 10000);
+});
+addEventListener("hashchange", () => location.reload());
+iniciar();
+</script>
+</body>
+</html>
