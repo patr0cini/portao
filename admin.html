@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://babvqqcnozckujvsstvt.supabase.co; base-uri 'none'; form-action 'none'">
+<title>Portão · Administração</title>
+<style>
+  :root { color-scheme: light dark; --fundo:#f3f5f0; --caixa:#fff; --linha:#d5dbd1; --texto:#1d2a20; --suave:#59665c; --verde:#2f6b3f; --sobre:#fff; --erro:#a32a1f; }
+  @media (prefers-color-scheme: dark) { :root { --fundo:#141a16; --caixa:#1d2520; --linha:#354039; --texto:#edf2ec; --suave:#a5b2a7; --verde:#7cc48d; --sobre:#10170f; --erro:#ff9b8d; } }
+  * { box-sizing: border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; padding:24px 16px 56px; background:var(--fundo); color:var(--texto); font:17px/1.45 system-ui, sans-serif; }
+  main { max-width:560px; margin:0 auto; }
+  header { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:20px; }
+  h1 { font-size:26px; margin:0; }
+  h2 { font-size:19px; margin:36px 0 8px; }
+  form { background:var(--caixa); border:1px solid var(--linha); border-radius:14px; padding:18px; }
+  label { display:block; font-weight:600; margin:0 0 6px; }
+  .campo { margin-bottom:16px; }
+  input, select { width:100%; min-height:48px; padding:10px 12px; border:1px solid var(--linha); border-radius:10px; background:var(--fundo); color:var(--texto); font:inherit; }
+  button { min-height:44px; padding:10px 16px; border:1px solid var(--linha); border-radius:10px; background:transparent; color:var(--texto); font:600 16px system-ui, sans-serif; cursor:pointer; }
+  button.principal { width:100%; min-height:52px; background:var(--verde); border-color:var(--verde); color:var(--sobre); }
+  button.perigo { color:var(--erro); }
+  button:disabled { opacity:.5; cursor:default; }
+  :focus-visible { outline:3px solid var(--verde); outline-offset:2px; }
+  .msg { margin:12px 0 0; min-height:1.4em; }
+  .msg.erro { color:var(--erro); }
+  #novo { margin-top:16px; padding:18px; border:2px solid var(--verde); border-radius:14px; background:var(--caixa); }
+  #novo p { margin:0 0 12px; }
+  #novo input { font-size:14px; margin-bottom:12px; }
+  .acoes { display:flex; gap:10px; }
+  .acoes button { flex:1; }
+  ul { list-style:none; margin:0; padding:0; }
+  li { display:flex; justify-content:space-between; align-items:center; gap:14px; padding:14px 0; border-bottom:1px solid var(--linha); }
+  li > div { min-width:0; }
+  .nome { font-weight:600; overflow-wrap:anywhere; }
+  .det { color:var(--suave); font-size:15px; }
+  .quando { text-align:right; flex:none; font-variant-numeric:tabular-nums; }
+  .falha { color:var(--erro); }
+  .vazio { color:var(--suave); margin:8px 0; }
+  details { margin-top:16px; }
+  summary { cursor:pointer; color:var(--suave); min-height:44px; display:flex; align-items:center; }
+  #mais { margin-top:14px; width:100%; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Portão</h1>
+    <button id="sair" type="button" hidden>Sair</button>
+  </header>
+
+  <form id="entrar" hidden>
+    <div class="campo"><label for="email">Email</label><input id="email" type="email" autocomplete="username" required></div>
+    <div class="campo"><label for="pass">Palavra-passe</label><input id="pass" type="password" autocomplete="current-password" required></div>
+    <button class="principal">Entrar</button>
+    <p class="msg" id="msgEntrar" role="status"></p>
+  </form>
+
+  <div id="painel" hidden>
+    <form id="criar">
+      <div class="campo"><label for="nome">Nome</label><input id="nome" maxlength="60" autocomplete="off" placeholder="Para quem é o link" required></div>
+      <div class="campo"><label for="uso">Utilização</label>
+        <select id="uso">
+          <option value="varias" selected>Várias vezes, até terminar a validade</option>
+          <option value="unica">Uma única vez</option>
+        </select>
+      </div>
+      <div class="campo"><label for="validade">Validade</label>
+        <select id="validade">
+          <option value="2">2 horas</option>
+          <option value="24" selected>24 horas</option>
+          <option value="72">3 dias</option>
+          <option value="168">1 semana</option>
+          <option value="720">30 dias</option>
+          <option value="8760">1 ano</option>
+          <option value="data">Escolher data e hora</option>
+        </select>
+      </div>
+      <div class="campo" id="campoData" hidden><label for="data">Válido até</label><input id="data" type="datetime-local"></div>
+      <button class="principal">Criar link</button>
+      <p class="msg" id="msgCriar" role="status"></p>
+    </form>
+
+    <section id="novo" hidden aria-live="polite">
+      <p id="novoTexto"></p>
+      <input id="novoLink" readonly aria-label="Link criado">
+      <div class="acoes"><button id="partilhar" type="button">Partilhar</button><button id="copiar" type="button">Copiar</button></div>
+      <p class="det" style="margin:12px 0 0">Guarda ou envia o link agora: depois não volta a ser mostrado.</p>
+    </section>
+
+    <h2>Links ativos</h2>
+    <ul id="ativos"></ul>
+    <details id="blocoTerminados"><summary id="sumTerminados"></summary><ul id="terminados"></ul></details>
+
+    <h2>Histórico de aberturas</h2>
+    <ul id="historico"></ul>
+    <button id="mais" type="button" hidden>Mostrar mais antigas</button>
+    <p class="msg erro" id="msgPainel" role="status"></p>
+  </div>
+</main>
+<script>
+const BASE = "https://babvqqcnozckujvsstvt.supabase.co";
+const CHAVE = "sb_publishable_JhD7h3wBliQ6an-69C1K1Q_6Ho2uZ9m"; // chave pública, feita para estar no browser
+const PAGINA = "https://patr0cini.github.io/portao/#";
+const GUARDA = "portao-admin";
+const $ = id => document.getElementById(id);
+let sessao = null, renovacao = null, ultimoId = null;
+
+const ler = () => { try { return JSON.parse(localStorage.getItem(GUARDA)); } catch { return null; } };
+function guardar(s) {
+  sessao = s;
+  try { s ? localStorage.setItem(GUARDA, JSON.stringify(s)) : localStorage.removeItem(GUARDA); } catch {}
+}
+async function auth(tipo, corpo) {
+  const r = await fetch(BASE + "/auth/v1/token?grant_type=" + tipo, { method: "POST", headers: { apikey: CHAVE, "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+  if (!r.ok) throw { estado: r.status };
+  const d = await r.json();
+  guardar({ acesso: d.access_token, renovar: d.refresh_token, fim: Date.now() + d.expires_in * 1000 });
+}
+async function garantirSessao() {
+  if (!sessao) throw { estado: 401 };
+  if (Date.now() < sessao.fim - 60000) return;
+  renovacao = renovacao || auth("refresh_token", { refresh_token: sessao.renovar }).finally(() => { renovacao = null; });
+  try { await renovacao; } catch (e) { throw e.estado && e.estado < 500 && e.estado !== 429 ? { estado: 401 } : e; }
+}
+async function rpc(fn, corpo = {}) {
+  await garantirSessao();
+  const r = await fetch(BASE + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: CHAVE, Authorization: "Bearer " + sessao.acesso, "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+  if (!r.ok) throw { estado: r.status };
+  const t = await r.text();
+  return t ? JSON.parse(t) : null;
+}
+const data = d => new Date(d).toLocaleString("pt-PT", { day: "numeric", month: "short", year: new Date(d).getFullYear() === new Date().getFullYear() ? undefined : "numeric", hour: "2-digit", minute: "2-digit" });
+function el(tag, classe, texto) { const e = document.createElement(tag); if (classe) e.className = classe; if (texto != null) e.textContent = texto; return e; }
+function mostrar(dentro) { $("painel").hidden = !dentro; $("sair").hidden = !dentro; $("entrar").hidden = dentro; }
+function tratar(e, onde) {
+  if (e && (e.estado === 401 || e.estado === 403)) {
+    guardar(null); mostrar(false);
+    $("msgEntrar").className = "msg erro";
+    $("msgEntrar").textContent = e.estado === 401 ? "A sessão terminou. Entra outra vez." : "Esta conta não tem permissão de administrador.";
+    return;
+  }
+  onde.className = "msg erro";
+  onde.textContent = "Não foi possível concluir. Verifica a ligação e tenta de novo.";
+}
+function linhaLink(l, ativo) {
+  const li = el("li"), d = el("div"), usado = l.uso_unico && l.usado;
+  d.append(el("div", "nome", l.nome));
+  d.append(el("div", "det", ativo ? (l.uso_unico ? "Uma única vez, até " : "Válido até ") + data(l.expira_em) : l.revogado ? "Anulado" : usado ? "Uma única vez, já usado" : "Terminou a " + data(l.expira_em)));
+  d.append(el("div", "det", l.aberturas ? l.aberturas + (l.aberturas === 1 ? " pedido" : " pedidos") + ", último a " + data(l.ultima_abertura) : "Ainda não foi usado"));
+  li.append(d);
+  if (ativo) {
+    const b = el("button", "perigo", "Anular");
+    b.type = "button";
+    b.setAttribute("aria-label", "Anular o link de " + l.nome);
+    b.onclick = async () => {
+      if (!confirm("Anular o link de " + l.nome + "? Deixa de abrir o portão e não dá para reativar.")) return;
+      b.disabled = true;
+      try { await rpc("portao_admin_revogar", { p_id: l.id }); await carregarLinks(); } catch (e) { b.disabled = false; tratar(e, $("msgPainel")); }
+    };
+    li.append(b);
+  }
+  return li;
+}
+async function carregarLinks() {
+  const ls = await rpc("portao_admin_links"), agora = Date.now();
+  const at = ls.filter(l => !l.revogado && !(l.uso_unico && l.usado) && new Date(l.expira_em) > agora), te = ls.filter(l => !at.includes(l));
+  $("ativos").replaceChildren(...(at.length ? at.map(l => linhaLink(l, true)) : [el("li", "vazio", "Não há links ativos.")]));
+  $("terminados").replaceChildren(...te.map(l => linhaLink(l, false)));
+  $("blocoTerminados").hidden = !te.length;
+  $("sumTerminados").textContent = "Links terminados, usados ou anulados (" + te.length + ")";
+}
+async function carregarHistorico(mais) {
+  const hs = await rpc("portao_admin_historico", { p_antes: mais ? ultimoId : null });
+  const ls = hs.map(h => {
+    const li = el("li"), d = el("div"), q = el("div", "quando det", data(h.quando));
+    d.append(el("div", "nome", h.nome));
+    if (h.resultado === "falhou") d.append(el("div", "det falha", "A Shelly não confirmou a abertura"));
+    if (h.resultado === "pendente") d.append(el("div", "det", "Sem confirmação"));
+    li.append(d, q);
+    return li;
+  });
+  if (mais) $("historico").append(...ls);
+  else $("historico").replaceChildren(...(ls.length ? ls : [el("li", "vazio", "Ainda ninguém abriu o portão.")]));
+  if (hs.length) ultimoId = hs[hs.length - 1].id;
+  $("mais").hidden = hs.length < 50;
+}
+async function abrirPainel() {
+  await Promise.all([carregarLinks(), carregarHistorico(false)]);
+  $("msgPainel").textContent = "";
+  mostrar(true);
+}
+$("entrar").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const b = $("entrar").querySelector("button"), m = $("msgEntrar");
+  b.disabled = true; m.className = "msg"; m.textContent = "A entrar…";
+  try {
+    await auth("password", { email: $("email").value.trim(), password: $("pass").value });
+    $("pass").value = "";
+    await abrirPainel();
+    m.textContent = "";
+  } catch (e) {
+    if (e && e.estado === 400) { m.className = "msg erro"; m.textContent = "Email ou palavra-passe errados."; } else tratar(e, m);
+  }
+  b.disabled = false;
+});
+$("sair").addEventListener("click", () => {
+  const s = sessao;
+  guardar(null); mostrar(false); $("novo").hidden = true; $("novoLink").value = ""; $("msgEntrar").textContent = "";
+  if (s) fetch(BASE + "/auth/v1/logout?scope=local", { method: "POST", headers: { apikey: CHAVE, Authorization: "Bearer " + s.acesso } }).catch(() => {});
+});
+$("validade").addEventListener("change", () => {
+  const c = $("validade").value === "data";
+  $("campoData").hidden = !c; $("data").required = c;
+});
+$("criar").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const m = $("msgCriar"), v = $("validade").value, nome = $("nome").value.trim(), unica = $("uso").value === "unica";
+  const fim = v === "data" ? new Date($("data").value) : new Date(Date.now() + v * 3600000);
+  m.className = "msg erro";
+  if (!nome) { m.textContent = "Escreve um nome."; return; }
+  if (!(fim > new Date())) { m.textContent = "Escolhe uma data no futuro."; return; }
+  if (fim > Date.now() + 3650 * 86400000) { m.textContent = "A validade máxima é de 10 anos."; return; }
+  const b = $("criar").querySelector("button"); b.disabled = true; m.className = "msg"; m.textContent = "A criar…";
+  try {
+    const t = await rpc("portao_admin_criar", { p_nome: nome, p_expira: fim.toISOString(), p_uso_unico: unica });
+    $("novoTexto").textContent = "Link de " + nome + (unica ? ", para uma única utilização até " : ", válido até ") + data(fim);
+    $("novoLink").value = PAGINA + t;
+    $("copiar").textContent = "Copiar";
+    $("novo").hidden = false;
+    $("nome").value = ""; m.textContent = "";
+    $("novo").scrollIntoView({ block: "nearest" });
+    carregarLinks().catch(e => tratar(e, $("msgPainel")));
+  } catch (e) { tratar(e, m); }
+  b.disabled = false;
+});
+$("partilhar").hidden = !navigator.share;
+$("partilhar").addEventListener("click", () => navigator.share({ text: "Link para abrires o portão: " + $("novoLink").value }).catch(() => {}));
+$("copiar").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("novoLink").value); $("copiar").textContent = "Copiado"; }
+  catch { $("novoLink").focus(); $("novoLink").select(); }
+});
+$("mais").addEventListener("click", () => carregarHistorico(true).catch(e => tratar(e, $("msgPainel"))));
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && sessao && !$("painel").hidden) Promise.all([carregarLinks(), carregarHistorico(false)]).catch(e => tratar(e, $("msgPainel")));
+});
+sessao = ler();
+if (sessao) abrirPainel().catch(e => { mostrar(false); tratar(e, $("msgEntrar")); });
+else mostrar(false);
+</script>
+</body>
+</html>
